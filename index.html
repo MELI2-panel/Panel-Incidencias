@@ -224,8 +224,8 @@
 <script>
 // ---------------------------------------------------------------
 // Columnas que se leen de Supabase (AUDITOR no existe en la tabla).
-const CAMPOS = ['shipment','sem','fecha','dia','usr','usuario','lider','posicion','hu','sector','turno','motivo','observacion','semana','groot'];
-const ETIQUETAS = {fecha:'Fecha',shipment:'Shipment',usuario:'Usuario',usr:'User',lider:'Líder',posicion:'Posición',hu:'Número HU',sector:'Sector',turno:'Turno',motivo:'Motivo',observacion:'Observación',dia:'Día',sem:'SEM',semana:'Semana',groot:'GROOT'};
+const CAMPOS = ['shipment','sem','fecha','dia','usr','usuario','lider','posicion','hu','sector','turno','motivo','observacion','semana'];
+const ETIQUETAS = {fecha:'Fecha',shipment:'Shipment',usuario:'Usuario',usr:'User',lider:'Líder',posicion:'Posición',hu:'Número HU',sector:'Sector',turno:'Turno',motivo:'Motivo',observacion:'Observación',dia:'Día',sem:'SEM',semana:'Semana'};
 const COLS_TABLA = ['fecha','semana','shipment','usuario','lider','posicion','hu','sector','turno','motivo','observacion'];
 const SIN = 'Sin dato';
 const COLORES = ['#3483FA','#2D3277','#00A650','#FF7733','#F23D4F','#8E44AD','#00A3B4','#F5A623','#737373','#B0C4DE'];
@@ -469,7 +469,7 @@ function limpiarFiltros(redibujar){ ['qShip','qTl','qUsr','qMot','qSec','qTur','
 
 // ---------- modal ----------
 function abrirModal(r){
-  $('modalDl').innerHTML = ['fecha','dia','sem','semana','shipment','usuario','usr','lider','posicion','hu','sector','turno','motivo','observacion','groot']
+  $('modalDl').innerHTML = ['fecha','dia','sem','semana','shipment','usuario','usr','lider','posicion','hu','sector','turno','motivo','observacion']
     .map(c => '<dt>' + ETIQUETAS[c] + '</dt><dd>' + celda(c === 'fecha' ? fmt(r.fecha) : r[c]) + '</dd>').join('');
   $('modal').style.display = 'flex';
 }
@@ -511,7 +511,7 @@ function datosDemo(){
     out.push({ shipment: String(48000000000 + Math.floor(rnd() * 999999999)), fecha: iso(d), dia: String(d.getDate()), sem: '', semana: '',
       usuario: 'op_' + (t || 'xxx').slice(0,3).toLowerCase() + String(n).padStart(2,'0'), usr: '', lider: t,
       posicion: rnd() < .15 ? '' : 'AS' + (1 + Math.floor(rnd()*3)) + '-' + (1 + Math.floor(rnd()*5)) + '-' + (1 + Math.floor(rnd()*6)) + '-' + (1 + Math.floor(rnd()*11)),
-      hu: String(2430000000000000 + Math.floor(rnd() * 9999999999999)), sector: de(sec), turno: de(['TN','TN','TM','TT']), motivo: m[0], observacion: m[1], groot: '' });
+      hu: String(2430000000000000 + Math.floor(rnd() * 9999999999999)), sector: de(sec), turno: de(['TN','TN','TM','TT']), motivo: m[0], observacion: m[1] });
   }
   return out;
 }
