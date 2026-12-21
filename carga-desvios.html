@@ -133,7 +133,7 @@
   .grilla .del{background:none;color:#bbb;padding:4px 8px;font-size:15px}
   .grilla .del:hover{color:var(--rojo)}
   .w-fecha{width:135px}.w-turno{width:62px}.w-ship{width:120px}.w-usr{width:90px}.w-usuario{width:110px}.w-lider{width:170px}.w-aud{width:150px}
-  .w-pos{width:100px}.w-hu{width:145px}.w-sec{width:115px}.w-mot{width:160px}.w-obs{width:230px}.w-groot{width:80px}
+  .w-pos{width:100px}.w-hu{width:145px}.w-sec{width:115px}.w-mot{width:160px}.w-obs{width:230px}
   .form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
   .form label{font-size:12px;color:var(--gris);display:flex;flex-direction:column;gap:3px}
   .form label.full{grid-column:1/-1}
@@ -296,7 +296,6 @@
       <label>Posición<input name="posicion"></label>
       <label>Sector<input name="sector" list="dl-sector"></label>
       <label><span class="req">Motivo</span><input name="motivo" list="dl-motivo" required></label>
-      <label>GROOT<input name="groot"></label>
       <label class="full">Observación<input name="observacion"></label>
       <div class="calc-info" id="formCalc"></div>
     </div>
@@ -318,7 +317,7 @@
 const COLS = [
   ['fecha','Fecha','w-fecha'], ['turno','Turno','w-turno','dl-turno'], ['shipment','Shipment','w-ship'], ['usuario','Usuario','w-usuario','dl-usuario'],
   ['usr','User','w-usr'], ['lider','Líder','w-lider','dl-lider'], ['auditor','Auditor','w-aud','dl-auditor'], ['posicion','Posición','w-pos'],
-  ['hu','Número HU','w-hu'], ['sector','Sector','w-sec','dl-sector'], ['motivo','Motivo','w-mot','dl-motivo'], ['observacion','Observación','w-obs'], ['groot','GROOT','w-groot']
+  ['hu','Número HU','w-hu'], ['sector','Sector','w-sec','dl-sector'], ['motivo','Motivo','w-mot','dl-motivo'], ['observacion','Observación','w-obs']
 ];
 const CAMPOS = COLS.map(c => c[0]);
 const MAYUS = ['turno','sector','motivo'];
@@ -376,7 +375,7 @@ function apiSupabase(){
       // Para sugerencias, líder e ID de cada usuario: todos los registros (los más nuevos primero).
       let out = [];
       for (let i = 0; i < 60000; i += 1000) {
-        const d = chk(await cli.from(TABLA).select('turno,sector,motivo,lider,usuario,auditor,usr,groot').order('id', { ascending:false }).range(i, i + 999));
+        const d = chk(await cli.from(TABLA).select('turno,sector,motivo,lider,usuario,auditor,usr').order('id', { ascending:false }).range(i, i + 999));
         out = out.concat(d); if (d.length < 1000) break;
       }
       return out;
@@ -408,7 +407,7 @@ function apiDemo(){
   const tls = ['ANA LOPEZ','BRUNO DIAZ','CARLA GOMEZ'], aud = ['AUDITOR UNO','AUDITOR DOS'], datos = [];
   for (let i = 0; i < 120; i++) { const t = de(tls); datos.push({ id: ++id, fecha: sumarDias(hoy(), -Math.floor(r() * 20)), turno: de(OPC_TURNO), shipment: String(48000000000 + Math.floor(r() * 1e9)),
     usuario: 'op_' + t.slice(0,3).toLowerCase() + String(1 + Math.floor(r()*9)).padStart(2,'0'), usr: '', lider: t, auditor: de(aud), posicion: 'AS1-2-3-4', hu: String(2430000000000000 + Math.floor(r() * 1e12)),
-    sector: de(OPC_SECTOR), motivo: de(OPC_MOTIVO), observacion: '', groot: '' }); }
+    sector: de(OPC_SECTOR), motivo: de(OPC_MOTIVO), observacion: '' }); }
   const nom = new Map([['op_ana01','ANA LOPEZ'],['op_ana02','ANA LOPEZ'],['op_bru01','BRUNO DIAZ'],['op_nuevo01','CARLA GOMEZ']]);
   const hist = [], log = (accion, did, antes, despues) => hist.push({ id: hist.length + 1, cuando: new Date().toISOString(), quien: ses, accion, desvio_id: did, antes, despues });
   let ses = null; const espera = () => new Promise(ok => setTimeout(ok, 120));
@@ -461,7 +460,7 @@ $('btnSalir').onclick = async () => { await api.logout(); FILAS = []; $('grilla'
 // ===================== SUGERENCIAS =====================
 const SUG = { turno:new Set(OPC_TURNO), sector:new Set(OPC_SECTOR), motivo:new Set(OPC_MOTIVO), lider:new Set(), usuario:new Set(), auditor:new Set() };
 const LIDER_DE = new Map();   // usuario -> último líder conocido
-const ID_DE = new Map();      // usuario (ldap) -> número de ID (el que va entre paréntesis en User y en GROOT)
+const ID_DE = new Map();      // usuario (ldap) -> número de ID (el que va entre paréntesis en User)
 function aprenderId(usuario, usr, groot){
   const u = String(usuario || '').trim().toLowerCase(); if (!u || ID_DE.has(u)) return;
   const m = String(usr || '').match(/\((\d{3,})\)?/), g = String(groot || '').trim();
@@ -474,7 +473,7 @@ async function cargarSugerencias(){
 function sumarSug(r){
   Object.keys(SUG).forEach(k => { if (r[k]) SUG[k].add(String(r[k]).trim()); });
   if (r.usuario && r.lider && !LIDER_DE.has(r.usuario)) LIDER_DE.set(r.usuario, r.lider);
-  aprenderId(r.usuario, r.usr, r.groot);
+  aprenderId(r.usuario, r.usr);
 }
 function pintarSug(){
   Object.keys(SUG).forEach(k => $('dl-' + k).innerHTML = [...SUG[k]].sort().map(v => '<option value="' + esc(v) + '">').join(''));
@@ -545,8 +544,6 @@ async function guardarCelda(inp){
     // El User es el LDAP del usuario: se copia solo (salvo que alguien haya puesto otro a mano).
     const u = userDe(valor), uInp = tr.querySelector('[data-c="usr"]');
     if (!uInp.value.trim() || uInp.value.trim() === userDe(r.usuario)) { if (u !== uInp.value.trim()) { cambios.usr = u || null; uInp.value = u; } }
-    const gInp = tr.querySelector('[data-c="groot"]'), id = idDe(valor);
-    if (id && (!gInp.value.trim() || gInp.value.trim() === idDe(r.usuario))) { if (id !== gInp.value.trim()) { cambios.groot = id; gInp.value = id; } }
   }
   try {
     let guardado;
@@ -604,7 +601,6 @@ let usuarioPrevForm = '';
 F.usuario.onchange = () => {
   const v = F.usuario.value.trim(), l = liderDe(v, F.lider.value); if (l) F.lider.value = l;
   if (!F.usr.value.trim() || F.usr.value.trim() === userDe(usuarioPrevForm)) F.usr.value = userDe(v);
-  if (idDe(v) && (!F.groot.value.trim() || F.groot.value.trim() === idDe(usuarioPrevForm))) F.groot.value = idDe(v);
   usuarioPrevForm = v;
 };
 F.onsubmit = async e => {
@@ -628,6 +624,7 @@ $('btnForm').onclick = () => abrirForm();
 // Mismas columnas y misma "clave" que el convertidor: lo ya importado no se duplica.
 const IMP_COLS = [['SHIPMENT','shipment'],['FECHA','fecha'],['USER','usr'],['USUARIO','usuario'],['AUDITOR','auditor'],['LIDER','lider'],['POSICION','posicion'],
   ['NUMERO HU','hu'],['SECTOR','sector'],['TURNO','turno'],['MOTIVO','motivo'],['OBSERVACION','observacion'],['GROOT','groot']];
+const IMP_VER = IMP_COLS.filter(c => c[1] !== 'groot');
 const normI = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
 let IMP = [];
 function parseTabla(t){
@@ -678,8 +675,8 @@ $('impRevisar').onclick = async () => {
       if (vistos.has(reg.clave)){ repetidas++; continue; } vistos.add(reg.clave);
       reg.sector = reg.sector.toUpperCase(); reg.motivo = reg.motivo.toUpperCase();
       if (!reg.usr && reg.usuario) reg.usr = userDe(reg.usuario);
-      if (!reg.groot && idDe(reg.usuario)) reg.groot = idDe(reg.usuario);
       if (!reg.lider && reg.usuario) reg.lider = NOMINA.get(reg.usuario.toLowerCase()) || '';
+      delete reg.groot;   // GROOT no se guarda (solo cuenta para reconocer lo ya importado)
       IMP_COLS.forEach(([, c]) => { if (reg[c] === '') reg[c] = null; });
       IMP.push(reg);
     }
@@ -690,8 +687,8 @@ $('impRevisar').onclick = async () => {
       (viejas ? '<br>' + viejas + ' filas anteriores a la fecha elegida quedan afuera.' : '') +
       (sinFecha ? '<br>' + sinFecha + ' filas sin fecha válida quedan afuera.' : '') +
       (faltan.length ? '<br><b>No encontré estas columnas</b> (quedan vacías): ' + faltan.join(', ') : '') + '</div>' +
-      '<div class="tabla-wrap" style="max-height:200px;overflow:auto;margin-top:8px"><table class="grilla"><tr>' + IMP_COLS.map(c => '<th>' + c[0] + '</th>').join('') + '</tr>' +
-      IMP.slice(0, 8).map(r => '<tr>' + IMP_COLS.map(([, c]) => '<td>' + esc(c === 'fecha' ? f(r.fecha) : r[c] || '') + '</td>').join('') + '</tr>').join('') + '</table></div>';
+      '<div class="tabla-wrap" style="max-height:200px;overflow:auto;margin-top:8px"><table class="grilla"><tr>' + IMP_VER.map(c => '<th>' + c[0] + '</th>').join('') + '</tr>' +
+      IMP.slice(0, 8).map(r => '<tr>' + IMP_VER.map(([, c]) => '<td>' + esc(c === 'fecha' ? f(r.fecha) : r[c] || '') + '</td>').join('') + '</tr>').join('') + '</table></div>';
     $('impSubir').disabled = false;
   } catch (e) { $('impErr').textContent = e.message || e; }
 };
@@ -807,7 +804,7 @@ document.querySelectorAll('#pantallaApp nav button').forEach(b => b.onclick = ()
 
 // ===================== HISTORIAL =====================
 let ES_ADMIN = false, HIST = [];
-const ETIQ = { fecha:'Fecha', turno:'Turno', shipment:'Shipment', usuario:'Usuario', usr:'User', lider:'Líder', auditor:'Auditor', posicion:'Posición', hu:'Número HU', sector:'Sector', motivo:'Motivo', observacion:'Observación', groot:'GROOT' };
+const ETIQ = { fecha:'Fecha', turno:'Turno', shipment:'Shipment', usuario:'Usuario', usr:'User', lider:'Líder', auditor:'Auditor', posicion:'Posición', hu:'Número HU', sector:'Sector', motivo:'Motivo', observacion:'Observación' };
 async function cargarHistorial(){
   $('hTot').textContent = 'Leyendo…';
   try { HIST = await api.historial(); pintarHistorial(); }
