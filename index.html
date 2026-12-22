@@ -235,7 +235,8 @@ const POR_PAG = 50;
 
 let DATOS = [], leidoEl = '', charts = {}, orden = 'desc', pagina = 1;
 const $ = id => document.getElementById(id);
-
+Chart.defaults.color = '#CCCCCC';
+Chart.defaults.borderColor = '#2C2C2C';
 // ---------- utilidades ----------
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const val = v => (v == null || String(v).trim() === '') ? SIN : String(v).trim();
