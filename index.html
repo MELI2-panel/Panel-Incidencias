@@ -1,73 +1,129 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<nav>
-  <button data-v="home" class="act">Inicio</button>
-  <button data-v="resumen">Vista general</button>
-  <button data-v="tl">Panel por TL</button>
-  <button data-v="tabla">Incidencias</button>
-</nav>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inicio · Panel de Incidencias</title>
+  <style>
+    :root{
+      --amarillo:#FFE600; --azul:#3483FA; --azul-osc:#FFFFFF;
+      --fondo:#000000; --superficie:#121212; --superficie-alt:#1E1E1E;
+      --texto:#E8E8E8; --gris:#A0A0A0; --borde:#2C2C2C;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:"Proxima Nova",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto);font-size:14px}
 
-<!-- CSS -->
-<style>
-  /* Estilos del Home / Menú principal */
-  .home-hero{text-align:center;padding:30px 10px 24px}
-  .home-hero h2{margin:0 0 8px;font-size:26px;color:var(--azul-osc)}
-  .home-hero p{margin:0;color:var(--gris);font-size:15px}
-  .home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:1000px;margin:0 auto}
-  .home-card{
-    background:var(--superficie);
-    border:1px solid var(--borde);
-    border-radius:10px;
-    padding:24px 20px;
-    text-align:left;
-    cursor:pointer;
-    transition:transform .15s, border-color .15s, background .15s;
-    display:flex;
-    flex-direction:column;
-    gap:8px;
-    text-decoration:none;
-    color:var(--texto);
-  }
-  .home-card:hover{
-    border-color:var(--azul);
-    background:#1A1F2B;
-    transform:translateY(-2px);
-  }
-  .home-card .ico{font-size:28px;line-height:1}
-  .home-card h3{margin:4px 0 0;font-size:17px;color:var(--azul-osc)}
-  .home-card p{margin:0;font-size:13px;color:var(--gris);line-height:1.4}
-  .home-card.destacada{border-color:rgba(255,230,0,.4)}
-  .home-card.destacada:hover{border-color:var(--amarillo)}
-</style>
+    /* Barra de navegación con botón desplegable */
+    nav{
+      background:var(--superficie);
+      display:flex;
+      align-items:center;
+      gap:4px;
+      padding:0 20px;
+      border-bottom:1px solid var(--borde);
+      flex-wrap:wrap;
+    }
+    .menu-toggle{
+      display:none;
+      background:var(--superficie-alt);
+      color:var(--texto);
+      border:1px solid var(--borde);
+      border-radius:6px;
+      padding:8px 12px;
+      margin:8px 0;
+      cursor:pointer;
+      font:inherit;
+    }
+    .menu-links{display:flex;gap:4px;flex-wrap:wrap}
+    .menu-links a{
+      text-decoration:none;
+      padding:14px 16px;
+      color:var(--gris);
+      border-bottom:3px solid transparent;
+      white-space:nowrap;
+    }
+    .menu-links a:hover{color:var(--azul-osc)}
+    .menu-links a.act{color:var(--azul);border-bottom-color:var(--azul);font-weight:600}
 
-<!-- JavaScript -->
-<script>
-  // ---------- navegación ----------
-  let vistaAct = 'home';
+    /* Estilos del Home / Menú principal */
+    main{padding:20px;max-width:1000px;margin:0 auto}
+    .home-hero{text-align:center;padding:30px 10px 24px}
+    .home-hero h2{margin:0 0 8px;font-size:26px;color:var(--azul-osc)}
+    .home-hero p{margin:0;color:var(--gris);font-size:15px}
+    .home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+    .home-card{
+      background:var(--superficie);
+      border:1px solid var(--borde);
+      border-radius:10px;
+      padding:24px 20px;
+      text-align:left;
+      cursor:pointer;
+      transition:transform .15s, border-color .15s, background .15s;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      text-decoration:none;
+      color:var(--texto);
+    }
+    .home-card:hover{border-color:var(--azul);background:#1A1F2B;transform:translateY(-2px)}
+    .home-card .ico{font-size:28px;line-height:1}
+    .home-card h3{margin:4px 0 0;font-size:17px;color:var(--azul-osc)}
+    .home-card p{margin:0;font-size:13px;color:var(--gris);line-height:1.4}
+    .home-card.destacada{border-color:rgba(255,230,0,.4)}
+    .home-card.destacada:hover{border-color:var(--amarillo)}
 
-  function ver(v){
-    vistaAct = v;
-    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('act', b.dataset.v === v));
-    document.querySelectorAll('.vista').forEach(s => s.classList.toggle('act', s.id === 'v-' + v));
-    // Oculta la barra de filtros en el Home para que quede más limpio
-    const barra = document.querySelector('.barra');
-    if (barra) barra.style.display = (v === 'home') ? 'none' : 'flex';
-    refrescar();
-  }
+    /* Menú desplegable en pantallas pequeñas o al tocar el botón */
+    @media (max-width:650px){
+      .menu-toggle{display:inline-block}
+      .menu-links{display:none;flex-direction:column;width:100%;padding-bottom:8px}
+      .menu-links.abierto{display:flex}
+      .menu-links a{padding:10px 12px;border-bottom:0;border-left:3px solid transparent}
+      .menu-links a.act{border-left-color:var(--azul)}
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <button class="menu-toggle" id="btnMenu" type="button">☰ Menú</button>
+    <div class="menu-links" id="menuLinks">
+      <a href="index.html" class="act">Inicio</a>
+      <a href="panel.html#resumen">Vista general</a>
+      <a href="panel.html#tl">Panel por TL</a>
+      <a href="panel.html#tabla">Incidencias</a>
+    </div>
+  </nav>
 
-  function refrescar(){
-    if (vistaAct === 'home') return;
-    const d = $('fDesde').value, h = $('fHasta').value;
-    $('rangoInfo').textContent = d && h ? fmt(d) + ' al ' + fmt(h) : '';
-    if (vistaAct === 'resumen') vistaGeneral();
-    else if (vistaAct === 'tl') panelTl();
-    else tablaInc();
-  }
+  <main>
+    <section class="home-hero">
+      <h2>Auditoría · Panel de Incidencias</h2>
+      <p>Elegí una sección para abrir el tablero</p>
+    </section>
 
-  // Conecta los clics de los botones del nav con la función ver()
-  document.querySelectorAll('nav button').forEach(b => {
-    b.addEventListener('click', () => ver(b.dataset.v));
-  });
-</script>
+    <div class="home-grid">
+      <a class="home-card destacada" href="panel.html#resumen">
+        <span class="ico">📊</span>
+        <h3>Vista general</h3>
+        <p>KPIs, evolución, motivos, sectores, turnos y comparación de períodos.</p>
+      </a>
+      <a class="home-card" href="panel.html#tl">
+        <span class="ico">👥</span>
+        <h3>Panel por TL</h3>
+        <p>Seguimiento detallado de incidencias y usuarios agrupados por líder.</p>
+      </a>
+      <a class="home-card" href="panel.html#tabla">
+        <span class="ico">📋</span>
+        <h3>Incidencias</h3>
+        <p>Tabla completa con filtros por shipment, motivo, sector, turno y fecha.</p>
+      </a>
+    </div>
+  </main>
+
+  <script>
+    const btnMenu = document.getElementById('btnMenu');
+    const menuLinks = document.getElementById('menuLinks');
+    btnMenu.addEventListener('click', () => {
+      menuLinks.classList.toggle('abierto');
+    });
+  </script>
+</body>
 </html>
