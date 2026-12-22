@@ -50,19 +50,35 @@
       background:var(--superficie);
       border:1px solid var(--borde);
       border-radius:10px;
-      transition:transform .15s,border-color .15s,background .15s;
+      transition:transform .15s,border-color .15s,background .15s,box-shadow .15s;
     }
-    .home-card:hover{border-color:var(--azul);background:var(--superficie-hover);transform:translateY(-2px)}
+    .home-card .ico,
+    .home-card h2{transition:transform .15s,color .15s}
+    .home-card .ico{align-self:flex-start}
+
+    /* Efectos al pasar el mouse */
+    .home-card:hover{
+      border-color:var(--azul);
+      background:var(--superficie-hover);
+      transform:translateY(-4px);
+      box-shadow:0 8px 24px rgba(52,131,250,.25);
+    }
+    .home-card:hover h2{color:var(--azul)}
+    .home-card:hover .ico{transform:scale(1.15)}
     .home-card .ico{font-size:28px;line-height:1}
     .home-card h2{margin:4px 0 0;font-size:17px;color:var(--titulo)}
     .home-card p{margin:0;font-size:13px;color:var(--gris)}
     .home-card.destacada{border-color:rgba(255,230,0,.4)}
-    .home-card.destacada:hover{border-color:var(--amarillo)}
+    .home-card.destacada:hover{border-color:var(--amarillo);box-shadow:0 8px 24px rgba(255,230,0,.18)}
+    .home-card.destacada:hover h2{color:var(--amarillo)}
 
     /* Sin movimiento para quien lo desactivó en su equipo */
     @media (prefers-reduced-motion:reduce){
-      .home-card{transition:none}
-      .home-card:hover{transform:none}
+      .home-card,
+      .home-card .ico,
+      .home-card h2{transition:none}
+      .home-card:hover,
+      .home-card:hover .ico{transform:none}
     }
   </style>
 </head>
