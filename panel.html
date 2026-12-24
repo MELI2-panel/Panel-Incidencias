@@ -336,7 +336,7 @@ function toast(t){ const e = $('toast'); e.textContent = t; e.style.display = 'b
 
 // ---------- dinero recuperado (NO BIPEADOS) ----------
 // Tabla de Supabase con dos columnas: shipment y dolares (una fila por envío).
-const TABLA_MONTOS = 'recuperado_envios';
+const TABLA_MONTOS = 'recuperado_nb';
 let MONTOS = null; // shipment -> dólares; null si no se pudo leer la tabla
 async function leerMontos(cli){
   const m = new Map();
