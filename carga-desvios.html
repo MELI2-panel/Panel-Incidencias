@@ -201,6 +201,7 @@
     <a href="index.html">← Inicio</a>
     <button data-t="desvios" class="act">Desvíos</button>
     <button data-t="nomina">Nómina</button>
+    <button data-t="dolares" id="tabDolBtn" style="display:none">Dólares</button>
     <button data-t="historial" id="tabHistBtn" style="display:none">Historial</button>
   </nav>
   <div id="tab-desvios">
@@ -260,6 +261,33 @@
       <div class="tl-head"><h3 style="margin:0">Nómina cargada</h3><span class="alias" id="nomTot"></span>
         <input id="nomBuscar" placeholder="Buscar usuario o líder…" style="margin-left:auto"></div>
       <div class="tabla-wrap" style="max-height:480px;overflow:auto"><table class="grilla" id="nomTabla"></table></div>
+    </div>
+  </main>
+  </div>
+
+  <!-- ============ DÓLARES (solo administradores) ============ -->
+  <div id="tab-dolares" style="display:none">
+  <main>
+    <div class="grid">
+      <div class="card">
+        <h3>1. Copiar los envíos sin monto</h3>
+        <p class="nota">Son los NO BIPEADOS de la base que todavía no tienen valor en dólares. Copialos y pegalos en la consulta de BigQuery.</p>
+        <div class="filtros">
+          <label>Desde (opcional)<input type="date" id="dolDesde"></label>
+          <label>Formato<select id="dolFormato"><option value="n">Uno por línea</option><option value="c">123, 456</option><option value="q">'123', '456'</option></select></label>
+        </div>
+        <div id="dolPend" style="margin:12px 0"></div>
+        <div class="botones" style="justify-content:flex-start"><button class="btn" id="dolCopiar" disabled>Copiar envíos</button><button class="btn-sec" id="dolRecargar">Recargar</button></div>
+      </div>
+      <div class="card">
+        <h3>2. Pegar el resultado</h3>
+        <p class="nota">Pegá lo que devuelve la consulta, con la fila de títulos (ID y Dolar). No hace falta sumar ni ordenar: los productos de un mismo envío se suman solos.</p>
+        <textarea id="dolPegar" rows="8" aria-label="Resultado de la consulta" style="width:100%;font:inherit;font-size:13px;padding:8px;border:1px solid #ccc;border-radius:6px" placeholder="ID&#9;Estado&#9;…&#9;Dolar&#10;48900000001&#9;delivered&#9;…&#9;118.53"></textarea>
+        <label style="display:block;font-size:12px;margin-top:8px">o elegí el archivo CSV <input type="file" id="dolArchivo" accept=".csv,.tsv,.txt"></label>
+        <div class="botones" style="justify-content:flex-start"><button class="btn-sec" id="dolRevisar">Revisar</button><button class="btn" id="dolGuardar" disabled>Guardar montos</button></div>
+        <div id="dolRes" style="margin-top:10px"></div>
+        <div class="err-form" id="dolErr"></div>
+      </div>
     </div>
   </main>
   </div>
@@ -417,6 +445,17 @@ function apiSupabase(){
       return out;
     },
     async nominaGuardar(filas){ for (let i = 0; i < filas.length; i += 500) chk(await cli.from('nomina').upsert(filas.slice(i, i + 500), { onConflict:'lpda' })); },
+    async nbShipments(){
+      let out = [];
+      for (let i = 0; ; i += 1000) { const d = chk(await cli.from(TABLA).select('id,shipment,fecha').eq('motivo', 'NO BIPEADO').order('id').range(i, i + 999)); out = out.concat(d); if (d.length < 1000) break; }
+      return out;
+    },
+    async montosListar(){
+      let out = [];
+      for (let i = 0; ; i += 1000) { const d = chk(await cli.from('recuperado_envios').select('shipment,dolares').order('shipment').range(i, i + 999)); out = out.concat(d); if (d.length < 1000) break; }
+      return out;
+    },
+    async montosGuardar(filas){ for (let i = 0; i < filas.length; i += 500) chk(await cli.from('recuperado_envios').upsert(filas.slice(i, i + 500), { onConflict:'shipment' })); },
     async nominaBorrar(lpda){ chk(await cli.from('nomina').delete().eq('lpda', lpda)); }
   };
 }
@@ -428,6 +467,7 @@ function apiDemo(){
     usuario: 'op_' + t.slice(0,3).toLowerCase() + String(1 + Math.floor(r()*9)).padStart(2,'0'), usr: '', lider: t, auditor: de(aud), posicion: 'AS1-2-3-4', hu: String(2430000000000000 + Math.floor(r() * 1e12)),
     sector: de(OPC_SECTOR), motivo: de(OPC_MOTIVO), observacion: '' }); }
   const nom = new Map([['op_ana01','ANA LOPEZ'],['op_ana02','ANA LOPEZ'],['op_bru01','BRUNO DIAZ'],['op_nuevo01','CARLA GOMEZ']]);
+  const montos = new Map();
   const hist = [], log = (accion, did, antes, despues) => hist.push({ id: hist.length + 1, cuando: new Date().toISOString(), quien: ses, accion, desvio_id: did, antes, despues });
   let ses = null; const espera = () => new Promise(ok => setTimeout(ok, 120));
   return {
@@ -443,6 +483,9 @@ function apiDemo(){
     async borrar(i){ await espera(); const k = datos.findIndex(y => y.id === i); log('BORRADO', i, {...datos[k]}, null); datos.splice(k, 1); },
     async nominaListar(){ await espera(); return [...nom.entries()].sort().map(([lpda, lider]) => ({ lpda, lider })); },
     async nominaGuardar(f){ await espera(); f.forEach(x => nom.set(x.lpda, x.lider)); },
+    async nbShipments(){ await espera(); return datos.filter(x => x.motivo === 'NO BIPEADO').map(x => ({ id: x.id, shipment: x.shipment, fecha: x.fecha })); },
+    async montosListar(){ await espera(); return [...montos.entries()].map(([shipment, dolares]) => ({ shipment, dolares })); },
+    async montosGuardar(f){ await espera(); f.forEach(x => montos.set(x.shipment, x.dolares)); },
     async nominaBorrar(l){ await espera(); nom.delete(l); }
   };
 }
@@ -465,6 +508,7 @@ async function iniciar(){
     try { ES_ADMIN = await api.esAdmin(); } catch (e) { ES_ADMIN = false; }
     $('tabHistBtn').style.display = ES_ADMIN ? '' : 'none';
     $('btnImportar').style.display = ES_ADMIN ? '' : 'none';
+    $('tabDolBtn').style.display = ES_ADMIN ? '' : 'none';
     if (!$('fDesde').value) rango('7'); else await leer();
   } catch (e) { mostrar('login'); $('lgErr').textContent = 'Error: ' + (e.message || e); }
   finally { $('cargando').style.display = 'none'; }
@@ -818,6 +862,8 @@ document.querySelectorAll('#pantallaApp nav button').forEach(b => b.onclick = ()
   $('tab-desvios').style.display = b.dataset.t === 'desvios' ? 'block' : 'none';
   $('tab-nomina').style.display = b.dataset.t === 'nomina' ? 'block' : 'none';
   $('tab-historial').style.display = b.dataset.t === 'historial' ? 'block' : 'none';
+  $('tab-dolares').style.display = b.dataset.t === 'dolares' ? 'block' : 'none';
+  if (b.dataset.t === 'dolares') cargarDolares();
   if (b.dataset.t === 'historial') cargarHistorial();
 });
 
@@ -856,6 +902,103 @@ $('hTabla').addEventListener('click', async e => {
   try { await api.restaurar(+id); toast('Desvío restaurado.'); await cargarHistorial(); await leer(); }
   catch (err) { toast('No se pudo restaurar: ' + (err.message || err)); }
 });
+
+// ===================== DÓLARES (solo administradores) =====================
+let DOL_NB = [], DOL_MONTOS = new Map(), DOL_LISTOS = [];
+const plata = n => 'US$ ' + n.toLocaleString('es-AR', { minimumFractionDigits:2, maximumFractionDigits:2 });
+async function cargarDolares(){
+  $('dolPend').textContent = 'Leyendo…'; $('dolCopiar').disabled = true;
+  try {
+    const [nb, m] = await Promise.all([api.nbShipments(), api.montosListar()]);
+    DOL_NB = nb; DOL_MONTOS = new Map(m.map(x => [String(x.shipment).trim(), Number(x.dolares) || 0]));
+    pintarPendientes();
+  } catch (e) { $('dolPend').innerHTML = '<div class="aviso error">No se pudo leer: ' + esc(e.message || e) + '</div>'; }
+}
+function pendientes(){
+  const d = $('dolDesde').value;
+  return [...new Set(DOL_NB.filter(r => !d || (r.fecha && r.fecha >= d)).map(r => String(r.shipment || '').trim()))]
+    .filter(s => /^\d{11}$/.test(s) && !DOL_MONTOS.has(s));
+}
+function pintarPendientes(){
+  const n = pendientes().length;
+  $('dolPend').innerHTML = n ? '<b style="font-size:24px">' + n + '</b> ' + (n === 1 ? 'envío sin monto' : 'envíos sin monto') : '<div class="aviso-ok">Todos los envíos tienen su monto.</div>';
+  $('dolCopiar').disabled = !n;
+}
+$('dolDesde').onchange = pintarPendientes;
+$('dolRecargar').onclick = cargarDolares;
+$('dolCopiar').onclick = async () => {
+  const p = pendientes(), f = $('dolFormato').value;
+  const t = f === 'n' ? p.join('\n') : f === 'c' ? p.join(', ') : p.map(s => "'" + s + "'").join(', ');
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) {   // navegadores que bloquean el portapapeles
+    const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+    const ok = document.execCommand('copy'); a.remove(); if (!ok) { toast('El navegador no dejó copiar.'); return; }
+  }
+  toast(p.length + (p.length === 1 ? ' envío copiado.' : ' envíos copiados.'));
+};
+// Acepta 118.53, 118,53, 1.234,56, 1,234.56 y US$ 1.234,56.
+function numeroDol(t, comaDecimal){
+  t = String(t == null ? '' : t).replace(/US\$|USD|\$|\s/gi, '');
+  if (!t) return 0;
+  const c = t.lastIndexOf(','), p = t.lastIndexOf('.');
+  if (c >= 0 && p >= 0) t = c > p ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (c >= 0) t = t.replace(',', '.');
+  else if (comaDecimal && /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+$('dolArchivo').onchange = async e => { const f = e.target.files[0]; if (f) { $('dolPegar').value = (await f.text()).replace(/^\uFEFF/, ''); $('dolRevisar').click(); } };
+$('dolPegar').oninput = () => { DOL_LISTOS = []; $('dolGuardar').disabled = true; $('dolRes').innerHTML = ''; };
+$('dolRevisar').onclick = () => {
+  DOL_LISTOS = []; $('dolGuardar').disabled = true; $('dolRes').innerHTML = ''; $('dolErr').textContent = '';
+  try {
+    const filas = parseTabla($('dolPegar').value), T_ID = ['ID','SHIPMENT','SHIPMENT_ID','SHIPMENT ID','SHP_SHIPMENT_ID'], T_DOL = ['DOLAR','DOLARES','USD','VALOR PRODUCTO'];
+    const h = filas.slice(0, 15).findIndex(f => { const e = f.map(normI); return e.some(x => T_ID.includes(x)) && e.some(x => T_DOL.includes(x)); });
+    if (h < 0) throw new Error('No encontré los títulos ID y Dolar. Copiá el resultado con la fila de títulos.');
+    const enc = filas[h].map(normI), iS = enc.findIndex(x => T_ID.includes(x)), iD = enc.findIndex(x => T_DOL.includes(x));
+    // En la planilla (VALOR PRODUCTO) un 0 significa "todavía sin buscar": no se guarda.
+    const sinCeros = enc[iD] === 'VALOR PRODUCTO', cuerpo = filas.slice(h + 1);
+    const comaDec = cuerpo.some(f => /,\d{1,2}$/.test(String(f[iD] || '').trim()));
+    const suma = new Map(), malos = new Set(); let raras = 0;
+    cuerpo.forEach(f => {
+      if (!f.some(x => String(x).trim())) return;
+      const s = String(f[iS] || '').trim();
+      if (!/^\d{11}$/.test(s)) { raras++; return; }
+      const v = numeroDol(f[iD], comaDec);
+      if (isNaN(v)) { malos.add(s); return; }
+      suma.set(s, (suma.get(s) || 0) + v);
+    });
+    malos.forEach(s => suma.delete(s));   // si un producto no se entiende, no se guarda un total incompleto
+    let ceros = 0, nuevos = 0, cambian = 0, iguales = 0, total = 0; const cambios = [];
+    suma.forEach((v, s) => {
+      v = Math.round(v * 100) / 100;
+      const antes = DOL_MONTOS.get(s);
+      if (!v && (sinCeros || antes > 0)) { ceros++; return; }   // nunca se pisa un monto con 0
+      if (antes === v) { iguales++; return; }
+      if (antes === undefined) nuevos++; else { cambian++; cambios.push(s + ': ' + plata(antes) + ' → ' + plata(v)); }
+      total += v; DOL_LISTOS.push({ shipment: s, dolares: v });
+    });
+    const base = new Set(DOL_NB.map(r => String(r.shipment || '').trim())), fuera = DOL_LISTOS.filter(x => !base.has(x.shipment)).length;
+    $('dolRes').innerHTML = '<div class="' + (DOL_LISTOS.length ? 'aviso-ok' : 'aviso') + '"><b>' + nuevos + ' envíos nuevos</b> y ' + cambian + ' que cambian de monto. Suman ' + plata(total) + '.' +
+      (iguales ? '<br>' + iguales + ' ya estaban cargados con el mismo monto.' : '') +
+      (ceros ? '<br>' + ceros + ' vienen en 0 y no se guardan.' : '') +
+      (malos.size ? '<br><b>' + malos.size + ' tienen un valor que no se entiende</b> y no se guardan: ' + [...malos].slice(0, 5).map(esc).join(', ') + (malos.size > 5 ? '…' : '') : '') +
+      (raras ? '<br>' + raras + ' filas sin un número de envío válido quedan afuera.' : '') +
+      (fuera ? '<br>' + fuera + ' no figuran como NO BIPEADO en la base: se guardan, pero no suman en el panel.' : '') +
+      (cambios.length ? '<br>Cambian: ' + cambios.slice(0, 5).map(esc).join(' · ') + (cambios.length > 5 ? '…' : '') : '') + '</div>';
+    $('dolGuardar').disabled = !DOL_LISTOS.length;
+  } catch (e) { $('dolErr').textContent = e.message || e; }
+};
+$('dolGuardar').onclick = async () => {
+  if (!DOL_LISTOS.length) return;
+  $('dolGuardar').disabled = true; $('dolErr').textContent = '';
+  try {
+    const n = DOL_LISTOS.length;
+    await api.montosGuardar(DOL_LISTOS);
+    DOL_LISTOS = []; $('dolPegar').value = ''; $('dolArchivo').value = '';
+    $('dolRes').innerHTML = '<div class="aviso-ok"><b>Listo.</b> Se guardaron ' + n + ' montos. Ya se ven en el panel.</div>';
+    await cargarDolares();
+  } catch (e) { $('dolErr').textContent = 'No se guardó: ' + (e.message || e); $('dolGuardar').disabled = false; }
+};
 
 // ===================== EVENTOS =====================
 document.querySelectorAll('.rapidos button').forEach(b => b.onclick = () => rango(b.dataset.r));
