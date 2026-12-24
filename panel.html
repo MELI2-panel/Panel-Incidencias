@@ -191,6 +191,7 @@
 <div class="barra">
   <label>Desde<input type="date" id="fDesde"></label>
   <label>Hasta<input type="date" id="fHasta"></label>
+  <label id="lblTl">TL<select id="fTl"></select></label>
   <div class="rapidos">
     <button class="btn-sec" data-r="hoy">Hoy</button>
     <button class="btn-sec" data-r="ayer">Ayer</button>
@@ -217,7 +218,7 @@
       <div class="card c3"><h3>Incidencias por sector</h3><div class="chart"><canvas id="cSec"></canvas></div></div>
       <div class="card c3"><h3>Incidencias por turno</h3><div class="chart"><canvas id="cTur"></canvas></div></div>
       <div class="card"><h3>Comparación con el período anterior</h3><p class="nota">Compara las fechas elegidas con la misma cantidad de días inmediatamente anteriores.</p><div class="tabla-wrap" id="compara"></div></div>
-      <div class="card" style="grid-column:span 12"><h3>Dinero recuperado por TL (NO BIPEADOS)</h3><p class="nota">Valor en dólares de los envíos NO BIPEADOS encontrados en el período elegido arriba. Tocá una fila para abrir el panel de ese TL.</p><div class="sel-tl mb"><label>TL<select id="selMonto"></select></label></div><div class="tabla-wrap lista" id="montos"></div></div>
+      <div class="card" style="grid-column:span 12"><h3>Dinero recuperado (NO BIPEADOS)</h3><p class="nota">Valor en dólares de todos los envíos NO BIPEADOS encontrados. Se ajusta a las fechas y al TL elegidos arriba.</p><div id="montos"></div></div>
       <div class="card"><h3>Incidencias por TL</h3><p class="nota">Tocá una barra para abrir el panel de ese TL.</p><div class="lista"><div class="chart"><canvas id="cTl" class="clic"></canvas></div></div></div>
       <div class="card"><h3>Usuarios con más incidencias</h3><p class="nota">Cantidad de registros por USUARIO en el período elegido (los 15 primeros).</p><div class="tabla-wrap lista" id="topUsr"></div></div>
     </div>
@@ -311,22 +312,16 @@ async function leerMontos(cli){
 const usd = n => 'US$ ' + n.toLocaleString('es-AR', { minimumFractionDigits:2, maximumFractionDigits:2 });
 function tarjetaMontos(){
   if (!MONTOS || !MONTOS.size) { $('montos').innerHTML = '<div class="vacio">Todavía no hay montos cargados.</div>'; return; }
-  const tl = $('selMonto').value, vistos = new Set(), porTl = new Map();
+  const tl = $('fTl').value, vistos = new Set();
+  let n = 0, con = 0, total = 0;
   enRango().filter(r => r.motivo === 'NO BIPEADO' && r.shipment !== SIN).forEach(r => {
     if (vistos.has(r.shipment)) return; // cada envío se cuenta una sola vez
     vistos.add(r.shipment);
     if (tl && r.lider !== tl) return;
-    const o = porTl.get(r.lider) || { n:0, con:0, usd:0 };
-    o.n++;
-    if (MONTOS.has(r.shipment)) { o.con++; o.usd += MONTOS.get(r.shipment); }
-    porTl.set(r.lider, o);
+    n++;
+    if (MONTOS.has(r.shipment)) { con++; total += MONTOS.get(r.shipment); }
   });
-  const filas = [...porTl.entries()].sort((a,b) => b[1].usd - a[1].usd || a[0].localeCompare(b[0]));
-  const tot = filas.reduce((s, [, o]) => ({ n:s.n + o.n, con:s.con + o.con, usd:s.usd + o.usd }), { n:0, con:0, usd:0 });
-  $('montos').innerHTML = '<div class="kpis">' + kpi(usd(tot.usd), 'Recuperado en el período') + kpi(tot.n, 'Envíos NO BIPEADOS') + kpi(tot.con + ' de ' + tot.n, 'Envíos con valor cargado') + '</div>' +
-    (filas.length ? '<table><thead><tr><th>TL</th><th class="num">Envíos</th><th class="num">Con valor</th><th class="num">Recuperado</th></tr></thead><tbody>' +
-    filas.map(([l, o]) => '<tr' + (l === SIN ? '' : ' data-tl="' + esc(l) + '" style="cursor:pointer"') + '><td>' + (l === SIN ? '<span class="sd">Sin TL cargado</span>' : esc(l)) + '</td><td class="num">' + o.n + '</td><td class="num">' + o.con + '</td><td class="num">' + usd(o.usd) + '</td></tr>').join('') + '</tbody></table>'
-    : '<div class="vacio">Sin NO BIPEADOS en el período.</div>');
+  $('montos').innerHTML = '<div class="kpis" style="margin-bottom:0">' + kpi(usd(total), tl ? 'Recuperado · ' + esc(tl === SIN ? 'Sin TL cargado' : tl) : 'Total recuperado') + kpi(n, 'Envíos NO BIPEADOS (sin repetir)') + kpi(con + ' de ' + n, 'Envíos con valor cargado') + '</div>';
 }
 
 // ---------- lectura de datos ----------
@@ -379,7 +374,7 @@ function armarListas(){
   opciones($('selTl'), tls, '— Elegir —');
   const hayTlVacio = DATOS.some(r => r.lider === SIN);
   opciones($('qTl'), hayTlVacio ? tls.concat([SIN]) : tls, 'Todos');
-  opciones($('selMonto'), hayTlVacio ? tls.concat([SIN]) : tls, 'Todos');
+  opciones($('fTl'), hayTlVacio ? tls.concat([SIN]) : tls, 'Todos');
   opciones($('qUsr'), [...new Set(DATOS.map(r => r.usuario))].filter(v => v !== SIN).sort(), 'Todos');
   opciones($('qMot'), [...new Set(DATOS.map(r => r.motivo))].sort(), 'Todos');
   opciones($('qSec'), [...new Set(DATOS.map(r => r.sector))].sort(), 'Todos');
@@ -443,7 +438,8 @@ function barras(id, pares, horizontal, onClick){
 // ---------- vista general ----------
 function kpi(n, t){ return '<div class="kpi"><div class="n">' + n + '</div><div class="t">' + t + '</div></div>'; }
 function vistaGeneral(){
-  const f = enRango();
+  const tlSel = $('fTl').value;
+  const f = enRango().filter(r => !tlSel || r.lider === tlSel);
   const ult = DATOS.length ? limites()[1] : '';
   $('kpisRes').innerHTML = kpi(f.length, 'Incidencias en el período') +
     kpi(new Set(f.filter(r => r.lider !== SIN).map(r => r.lider)).size, 'Líderes con incidencias') +
@@ -470,7 +466,7 @@ function vistaGeneral(){
   const d = $('fDesde').value, h = $('fHasta').value;
   if (!d || !h) { $('compara').innerHTML = ''; return; }
   const n = difDias(d, h) + 1, ah = sumarDias(d, -1), ad = sumarDias(d, -n);
-  const ant = DATOS.filter(r => r.fecha >= ad && r.fecha <= ah);
+  const ant = DATOS.filter(r => r.fecha >= ad && r.fecha <= ah && (!tlSel || r.lider === tlSel));
   const mA = new Map(contar(ant, r => r.motivo)), mE = new Map(contar(f, r => r.motivo));
   const mot = [...new Set([...mA.keys(), ...mE.keys()])].sort();
   const fila = (k, a, e) => { const x = e - a; return '<tr><td>' + k + '</td><td class="num">' + a + '</td><td class="num">' + e + '</td><td class="num ' + (x > 0 ? 'dif-pos' : x < 0 ? 'dif-neg' : '') + '">' + (x > 0 ? '+' : '') + x + '</td></tr>'; };
@@ -537,6 +533,7 @@ function marcarVista(v){
   vistaAct = v;
   document.querySelectorAll('.vista').forEach(s => s.classList.toggle('act', s.id === 'v-' + v));
   document.querySelectorAll('nav a[data-v]').forEach(a => a.classList.toggle('act', a.dataset.v === v));
+  $('lblTl').style.display = v === 'resumen' ? '' : 'none'; // las otras vistas tienen su propio filtro de TL
   $('subTit').textContent = VISTAS[v];
   document.title = VISTAS[v] + ' · Auditoría';
 }
@@ -585,8 +582,7 @@ window.addEventListener('hashchange', () => ver(vistaDelEnlace()));   // atrás/
 document.querySelectorAll('.rapidos button').forEach(b => b.onclick = () => { pagina = 1; rango(b.dataset.r); });
 ['fDesde','fHasta'].forEach(id => $(id).onchange = () => { document.querySelectorAll('.rapidos button').forEach(b => b.classList.remove('act')); pagina = 1; refrescar(); });
 $('btnAct').onclick = () => leer().then(() => toast('Datos actualizados.'));
-$('selMonto').onchange = tarjetaMontos;
-$('montos').onclick = e => { const tr = e.target.closest('tr[data-tl]'); if (tr) abrirTl(tr.dataset.tl); };
+$('fTl').onchange = refrescar;
 $('selTl').onchange = panelTl;
 ['qShip'].forEach(id => $(id).oninput = () => { pagina = 1; tablaInc(); });
 ['qTl','qUsr','qMot','qSec','qTur','qFec'].forEach(id => $(id).onchange = () => { pagina = 1; tablaInc(); });
