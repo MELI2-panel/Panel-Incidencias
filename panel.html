@@ -309,7 +309,7 @@ async function leer(){
     else {
       const cli = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
       async function cargarRecuperado() {
-  const { data, error } = await db.from('recuperado_nb')
+  const { data, error } = await cli.from('recuperado_nb')
     .select('*').order('mes', { ascending: false }).limit(1);
   const el = document.getElementById('usdNB');
   if (error || !data.length) { el.textContent = 'Sin datos'; return; }
