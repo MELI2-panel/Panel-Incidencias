@@ -166,7 +166,16 @@
 </style>
 </head>
 <body>
-<div class="cargando" id="cargando">Leyendo datos…</div>
+<style>
+  .cargando{flex-direction:column;gap:16px}
+  .cargando img{width:96px;height:96px;border-radius:22px;animation:latido 1.4s ease-in-out infinite}
+  @keyframes latido{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  @media (prefers-reduced-motion:reduce){.cargando img{animation:none}}
+</style>
+<div class="cargando" id="cargando">
+  <img src="https://http2.mlstatic.com/frontend-assets/ml-web-navigation/ui-navigation/5.21.22/mercadolibre/180x180.png" alt="Mercado Libre" onerror="this.remove()">
+  <span>Leyendo datos…</span>
+</div>
 
 <header>
   <a class="logo-link" href="index.html" title="Ir al inicio" aria-label="Mercado Libre · Ir al inicio">
