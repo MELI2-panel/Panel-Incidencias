@@ -309,9 +309,10 @@ async function leerMontos(cli){
   }
 }
 const usd = n => 'US$ ' + n.toLocaleString('es-AR', { minimumFractionDigits:2, maximumFractionDigits:2 });
-function tarjetaMontos(){
-  if (!MONTOS || !MONTOS.size) { $('montos').innerHTML = '<div class="vacio">Todavía no hay montos cargados.</div>'; return; }
-  const tl = $('fTl').value, vistos = new Set();
+// Suma lo recuperado en el período elegido (cada envío se cuenta una sola vez). Sin TL = todos.
+function htmlMontos(tl){
+  if (!MONTOS || !MONTOS.size) return '<div class="vacio">Todavía no hay montos cargados.</div>';
+  const vistos = new Set();
   let n = 0, con = 0, total = 0;
   enRango().filter(r => r.motivo === 'NO BIPEADO' && r.shipment !== SIN).forEach(r => {
     if (vistos.has(r.shipment)) return; // cada envío se cuenta una sola vez
@@ -320,8 +321,9 @@ function tarjetaMontos(){
     n++;
     if (MONTOS.has(r.shipment)) { con++; total += MONTOS.get(r.shipment); }
   });
-  $('montos').innerHTML = '<div class="kpis" style="margin-bottom:0">' + kpi(usd(total), tl ? 'Recuperado · ' + esc(tl === SIN ? 'Sin TL cargado' : tl) : 'Total recuperado') + kpi(n, 'Envíos NO BIPEADOS (sin repetir)') + kpi(con + ' de ' + n, 'Envíos con valor cargado') + '</div>';
+  return '<div class="kpis" style="margin-bottom:0">' + kpi(usd(total), tl ? 'Recuperado · ' + esc(tl === SIN ? 'Sin TL cargado' : tl) : 'Total recuperado') + kpi(n, 'Envíos NO BIPEADOS (sin repetir)') + kpi(con + ' de ' + n, 'Envíos con valor cargado') + '</div>';
 }
+function tarjetaMontos(){ $('montos').innerHTML = htmlMontos($('fTl').value); }
 
 // ---------- lectura de datos ----------
 async function leer(){
@@ -491,6 +493,7 @@ function panelTl(){
   $('tlCont').innerHTML =
     '<div class="tl-head"><h2>' + esc(tl) + '</h2></div>' +
     '<div class="kpis">' + kpi(f.length, 'Incidencias del equipo en el período') + kpi(porU.size, 'Usuarios involucrados') + kpi(ult ? fmt(ult) : '—', 'Última incidencia registrada') + '</div>' +
+    '<div class="card mb"><h3>Dinero recuperado (NO BIPEADOS)</h3><p class="nota">Valor en dólares de los envíos NO BIPEADOS de este equipo en las fechas elegidas.</p>' + htmlMontos(tl) + '</div>' +
     '<div class="grid mb">' +
       '<div class="card c8"><h3 id="tEvoTl">Evolución</h3><div class="chart"><canvas id="cEvoTl"></canvas></div></div>' +
       '<div class="card c4"><h3>Por motivo</h3><div class="chart"><canvas id="cMotTl"></canvas></div></div>' +
