@@ -308,6 +308,17 @@ async function leer(){
     if (DEMO) filas = datosDemo();
     else {
       const cli = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      async function cargarRecuperado() {
+  const { data, error } = await db.from('recuperado_nb')
+    .select('*').order('mes', { ascending: false }).limit(1);
+  const el = document.getElementById('usdNB');
+  if (error || !data.length) { el.textContent = 'Sin datos'; return; }
+  const [anio, mes] = data[0].mes.split('-');
+  el.textContent = 'US$ ' + Number(data[0].dolares).toLocaleString('es-AR');
+  document.getElementById('usdNBfecha').textContent =
+    `Mes ${mes}/${anio} · actualizado ${data[0].actualizado}`;
+}
+cargarRecuperado();
       filas = [];
       for (let desde = 0; ; desde += 1000) {
         const { data, error } = await cli.from(TABLA).select(CAMPOS.join(','))
