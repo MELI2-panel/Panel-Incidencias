@@ -223,7 +223,45 @@
       <div class="card"><h3>Usuarios con más incidencias</h3><p class="nota">Cantidad de registros por USUARIO en el período elegido (los 15 primeros).</p><div class="tabla-wrap lista" id="topUsr"></div></div>
     </div>
   </section>
-
+<section id="recuperado-nb" style="padding:16px;border:1px solid #ddd;border-radius:12px;margin:16px 0;background:#fff;color:#222;font-family:Arial,sans-serif">
+  <div style="font-size:14px">Valor recuperado por NO BIPEADOS</div>
+  <div id="rec-monto" style="font-size:32px;font-weight:bold;margin:6px 0">Cargando…</div>
+  <select id="rec-mes" aria-label="Mes"></select>
+  <div id="rec-act" style="font-size:12px;margin-top:8px"></div>
+</section>
+<script>
+(async function () {
+  const URL_BASE = "https://mrupkuyzxvlxmrqgshqw.supabase.co";
+  const CLAVE = "Meli.Arba02";
+  const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  const monto = document.getElementById("rec-monto");
+  const lista = document.getElementById("rec-mes");
+  const act = document.getElementById("rec-act");
+  try {
+    const r = await fetch(URL_BASE + "/rest/v1/recuperado_nb?select=mes,dolares,actualizado&order=mes.desc", { headers: { apikey: CLAVE } });
+    if (!r.ok) throw new Error("Error " + r.status);
+    const filas = await r.json();
+    if (!filas.length) { monto.textContent = "Sin datos"; return; }
+    lista.add(new Option("Total acumulado", "total"));
+    filas.forEach((f, i) => {
+      const [anio, mes] = f.mes.split("-");
+      lista.add(new Option(MESES[mes - 1] + " " + anio, i));
+    });
+    const mostrar = () => {
+      const total = lista.value === "total";
+      const valor = total ? filas.reduce((s, f) => s + Number(f.dolares), 0) : Number(filas[lista.value].dolares);
+      const fecha = total ? filas.map(f => f.actualizado).sort().pop() : filas[lista.value].actualizado;
+      monto.textContent = "USD " + valor.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      act.textContent = "Actualizado: " + fecha.split("-").reverse().join("/");
+    };
+    lista.addEventListener("change", mostrar);
+    mostrar();
+  } catch (e) {
+    monto.textContent = "No se pudo cargar";
+    act.textContent = e.message;
+  }
+})();
+</script>
   <!-- ============ PANEL POR TL ============ -->
   <section class="vista" id="v-tl">
     <div class="card mb">
