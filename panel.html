@@ -167,11 +167,6 @@
 </head>
 <body>
 <div class="cargando" id="cargando">Leyendo datos…</div>
-  <div class="card">
-  <div>Recuperado por NO BIPEADOS</div>
-  <strong id="usdNB">Cargando…</strong>
-  <small id="usdNBfecha"></small>
-</div>
 
 <header>
   <a class="logo-link" href="index.html" title="Ir al inicio" aria-label="Mercado Libre · Ir al inicio">
@@ -222,6 +217,7 @@
       <div class="card c3"><h3>Incidencias por sector</h3><div class="chart"><canvas id="cSec"></canvas></div></div>
       <div class="card c3"><h3>Incidencias por turno</h3><div class="chart"><canvas id="cTur"></canvas></div></div>
       <div class="card"><h3>Comparación con el período anterior</h3><p class="nota">Compara las fechas elegidas con la misma cantidad de días inmediatamente anteriores.</p><div class="tabla-wrap" id="compara"></div></div>
+      <div class="card" style="grid-column:span 12"><h3>Dinero recuperado por TL (NO BIPEADOS)</h3><p class="nota">Valor en dólares de los envíos NO BIPEADOS encontrados en el período elegido arriba. Tocá una fila para abrir el panel de ese TL.</p><div class="sel-tl mb"><label>TL<select id="selMonto"></select></label></div><div class="tabla-wrap lista" id="montos"></div></div>
       <div class="card"><h3>Incidencias por TL</h3><p class="nota">Tocá una barra para abrir el panel de ese TL.</p><div class="lista"><div class="chart"><canvas id="cTl" class="clic"></canvas></div></div></div>
       <div class="card"><h3>Usuarios con más incidencias</h3><p class="nota">Cantidad de registros por USUARIO en el período elegido (los 15 primeros).</p><div class="tabla-wrap lista" id="topUsr"></div></div>
     </div>
@@ -299,26 +295,50 @@ const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 function contar(arr, f){ const m = new Map(); arr.forEach(r => { const k = f(r); m.set(k, (m.get(k)||0)+1); }); return [...m.entries()].sort((a,b) => b[1]-a[1] || String(a[0]).localeCompare(String(b[0]))); }
 function toast(t){ const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 4000); }
 
+// ---------- dinero recuperado (NO BIPEADOS) ----------
+// Tabla de Supabase con dos columnas: shipment y dolares (una fila por envío).
+const TABLA_MONTOS = 'recuperado_envios';
+let MONTOS = null; // shipment -> dólares; null si no se pudo leer la tabla
+async function leerMontos(cli){
+  const m = new Map();
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await cli.from(TABLA_MONTOS).select('shipment,dolares').order('shipment').range(desde, desde + 999);
+    if (error) { console.error(error); return null; }
+    data.forEach(r => m.set(String(r.shipment).trim(), Number(r.dolares) || 0));
+    if (data.length < 1000) return m;
+  }
+}
+const usd = n => 'US$ ' + n.toLocaleString('es-AR', { minimumFractionDigits:2, maximumFractionDigits:2 });
+function tarjetaMontos(){
+  if (!MONTOS || !MONTOS.size) { $('montos').innerHTML = '<div class="vacio">Todavía no hay montos cargados.</div>'; return; }
+  const tl = $('selMonto').value, vistos = new Set(), porTl = new Map();
+  enRango().filter(r => r.motivo === 'NO BIPEADO' && r.shipment !== SIN).forEach(r => {
+    if (vistos.has(r.shipment)) return; // cada envío se cuenta una sola vez
+    vistos.add(r.shipment);
+    if (tl && r.lider !== tl) return;
+    const o = porTl.get(r.lider) || { n:0, con:0, usd:0 };
+    o.n++;
+    if (MONTOS.has(r.shipment)) { o.con++; o.usd += MONTOS.get(r.shipment); }
+    porTl.set(r.lider, o);
+  });
+  const filas = [...porTl.entries()].sort((a,b) => b[1].usd - a[1].usd || a[0].localeCompare(b[0]));
+  const tot = filas.reduce((s, [, o]) => ({ n:s.n + o.n, con:s.con + o.con, usd:s.usd + o.usd }), { n:0, con:0, usd:0 });
+  $('montos').innerHTML = '<div class="kpis">' + kpi(usd(tot.usd), 'Recuperado en el período') + kpi(tot.n, 'Envíos NO BIPEADOS') + kpi(tot.con + ' de ' + tot.n, 'Envíos con valor cargado') + '</div>' +
+    (filas.length ? '<table><thead><tr><th>TL</th><th class="num">Envíos</th><th class="num">Con valor</th><th class="num">Recuperado</th></tr></thead><tbody>' +
+    filas.map(([l, o]) => '<tr' + (l === SIN ? '' : ' data-tl="' + esc(l) + '" style="cursor:pointer"') + '><td>' + (l === SIN ? '<span class="sd">Sin TL cargado</span>' : esc(l)) + '</td><td class="num">' + o.n + '</td><td class="num">' + o.con + '</td><td class="num">' + usd(o.usd) + '</td></tr>').join('') + '</tbody></table>'
+    : '<div class="vacio">Sin NO BIPEADOS en el período.</div>');
+}
+
 // ---------- lectura de datos ----------
 async function leer(){
   $('cargando').style.display = 'flex';
   $('aviso').innerHTML = '';
   try {
     let filas;
-    if (DEMO) filas = datosDemo();
+    if (DEMO) { filas = datosDemo(); MONTOS = new Map(filas.map((r, i) => [r.shipment, 5 + i % 60])); }
     else {
       const cli = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      async function cargarRecuperado() {
-  const { data, error } = await cli.from('recuperado_nb')
-    .select('*').order('mes', { ascending: false }).limit(1);
-  const el = document.getElementById('usdNB');
-  if (error || !data.length) { el.textContent = 'Sin datos'; return; }
-  const [anio, mes] = data[0].mes.split('-');
-  el.textContent = 'US$ ' + Number(data[0].dolares).toLocaleString('es-AR');
-  document.getElementById('usdNBfecha').textContent =
-    `Mes ${mes}/${anio} · actualizado ${data[0].actualizado}`;
-}
-cargarRecuperado();
+      MONTOS = await leerMontos(cli);
       filas = [];
       for (let desde = 0; ; desde += 1000) {
         const { data, error } = await cli.from(TABLA).select(CAMPOS.join(','))
@@ -359,6 +379,7 @@ function armarListas(){
   opciones($('selTl'), tls, '— Elegir —');
   const hayTlVacio = DATOS.some(r => r.lider === SIN);
   opciones($('qTl'), hayTlVacio ? tls.concat([SIN]) : tls, 'Todos');
+  opciones($('selMonto'), hayTlVacio ? tls.concat([SIN]) : tls, 'Todos');
   opciones($('qUsr'), [...new Set(DATOS.map(r => r.usuario))].filter(v => v !== SIN).sort(), 'Todos');
   opciones($('qMot'), [...new Set(DATOS.map(r => r.motivo))].sort(), 'Todos');
   opciones($('qSec'), [...new Set(DATOS.map(r => r.sector))].sort(), 'Todos');
@@ -442,6 +463,8 @@ function vistaGeneral(){
   $('topUsr').innerHTML = top.length ? '<table><thead><tr><th>Usuario</th><th>Líder/es en los registros</th><th class="num">Incidencias</th></tr></thead><tbody>' +
     top.map(([u,o]) => '<tr><td>' + esc(u) + '</td><td>' + esc([...o.l].join(', ')) + '</td><td class="num">' + o.n + '</td></tr>').join('') + '</tbody></table>'
     : '<div class="vacio">Sin datos en el período.</div>';
+
+  tarjetaMontos();
 
   // comparación
   const d = $('fDesde').value, h = $('fHasta').value;
@@ -562,6 +585,8 @@ window.addEventListener('hashchange', () => ver(vistaDelEnlace()));   // atrás/
 document.querySelectorAll('.rapidos button').forEach(b => b.onclick = () => { pagina = 1; rango(b.dataset.r); });
 ['fDesde','fHasta'].forEach(id => $(id).onchange = () => { document.querySelectorAll('.rapidos button').forEach(b => b.classList.remove('act')); pagina = 1; refrescar(); });
 $('btnAct').onclick = () => leer().then(() => toast('Datos actualizados.'));
+$('selMonto').onchange = tarjetaMontos;
+$('montos').onclick = e => { const tr = e.target.closest('tr[data-tl]'); if (tr) abrirTl(tr.dataset.tl); };
 $('selTl').onchange = panelTl;
 ['qShip'].forEach(id => $(id).oninput = () => { pagina = 1; tablaInc(); });
 ['qTl','qUsr','qMot','qSec','qTur','qFec'].forEach(id => $(id).onchange = () => { pagina = 1; tablaInc(); });
